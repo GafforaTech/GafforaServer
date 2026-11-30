@@ -1,0 +1,10 @@
+import { Router } from 'express';
+import { authenticate } from '../../middlewares/auth.middleware.js';
+import { upload } from '../../middlewares/upload.middleware.js';
+import { uploadFile, fileMetadata, deleteFile, listFiles } from './storage.controller.js';
+export const storageRouter = Router();
+storageRouter.use(authenticate);
+storageRouter.get('/', listFiles);
+storageRouter.post('/', upload.single('file'), uploadFile);
+storageRouter.get('/:id', fileMetadata);
+storageRouter.delete('/:id', deleteFile);
