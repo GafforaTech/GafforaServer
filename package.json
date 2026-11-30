@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24 <27"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -21,8 +21,10 @@
     "test:coverage": "vitest run --coverage",
     "db:indexes": "tsx scripts/indexes.ts",
     "mail:worker": "tsx scripts/mail-worker.ts",
-    "deploy": "tsx scripts/deploy.ts",
-    "mail:verify": "tsx scripts/verify-smtp.ts"
+    "mail:verify": "tsx scripts/verify-smtp.ts",
+    "vercel-build": "npm run build && npm run config:check",
+    "config:check": "node --input-type=module -e \"import('./dist/config/env.config.js').then(({env, parseEnv}) => { parseEnv({...process.env, NODE_ENV: 'production'}); console.log('Production environment configuration is valid'); }).catch(error => { console.error(error.message); process.exitCode = 1; })\"",
+    "deploy:legacy": "tsx scripts/deploy.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1179.0",

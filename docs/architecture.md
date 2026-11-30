@@ -22,7 +22,7 @@ Redis provides shared rate-limit state. In-memory limits are suitable only for d
 
 ## Deployment and real-time extensions
 
-The REST API supports Vercel previews and production, or a conventional container. Workers run on a persistent container/VM service against the same environment's database. Vercel invocations never launch a detached mail loop. GitHub Actions deploys production only from `main`, after verification and the protected environment gate. Disable independent Vercel Git deployments to preserve that gate.
+The REST API supports Vercel previews and production, or a conventional container. Workers run on a persistent container/VM service against the same environment's database. Vercel invocations never launch a detached mail loop. Vercel Git integration deploys production from `main`. GitHub Actions is not required. The Vercel build compiles TypeScript and validates production configuration; runtime initialization is caught by the serverless handler.
 
 No WebSocket server is included: there is no specified real-time domain event or client contract. The durable outbox and service boundaries are the extension points for domain-event publishing. If real-time updates are later required, publish durable events to a managed real-time provider from a worker; alternatively run Socket.IO on a persistent service with a Redis adapter, authenticated rooms, reconnect recovery and a durable event history. Vercel REST functions are not a persistent WebSocket host.
 

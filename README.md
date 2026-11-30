@@ -98,43 +98,64 @@ Uploads accept the `file` multipart field plus optional `visibility` (`private` 
 
 ## Commands
 
-| Command                                          | Purpose                                                  |
-| ------------------------------------------------ | -------------------------------------------------------- |
-| `npm run dev`                                    | Watch TypeScript server                                  |
-| `npm run build` / `npm start`                    | Compile and run production HTTP server                   |
-| `npm run typecheck`                              | Check source, scripts and tests                          |
-| `npm run lint`                                   | ESLint                                                   |
-| `npm run format` / `npm run format:check`        | Format / verify formatting                               |
-| `npm test`                                       | All tests                                                |
-| `npm run test:unit` / `npm run test:integration` | Test suites separately                                   |
-| `npm run test:watch` / `npm run test:coverage`   | Watch / coverage                                         |
-| `npm run db:indexes`                             | Add declared indexes explicitly                          |
-| `npm run deploy`                                 | CI-only production deployment with completion monitoring |
-| `npm run mail:worker`                            | Process a bounded outbox batch                           |
+| Command                                          | Purpose                                                             |
+| ------------------------------------------------ | ------------------------------------------------------------------- |
+| `npm run dev`                                    | Watch TypeScript server                                             |
+| `npm run build` / `npm start`                    | Compile and run production HTTP server                              |
+| `npm run typecheck`                              | Check source, scripts and tests                                     |
+| `npm run lint`                                   | ESLint                                                              |
+| `npm run format` / `npm run format:check`        | Format / verify formatting                                          |
+| `npm test`                                       | All tests                                                           |
+| `npm run test:unit` / `npm run test:integration` | Test suites separately                                              |
+| `npm run test:watch` / `npm run test:coverage`   | Watch / coverage                                                    |
+| `npm run db:indexes`                             | Add declared indexes explicitly                                     |
+| `npm run vercel-build`                           | Build and validate production environment for Vercel Git deployment |
+| `npm run mail:worker`                            | Process a bounded outbox batch                                      |
 
 Run `npm ci`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` before deployment. Integration tests use isolated MongoDB test infrastructure and mock external delivery/storage; they do not prove real SMTP or cloud credentials. First use of mongodb-memory-server may download a MongoDB binary, requiring network access and a compatible OS.
 
 ## Deployment
 
-### Vercel previews
+### Automatic Vercel Git deployments
 
-Create a Vercel project with this repository as its root and Node.js 24 selected. Configure **Preview** environment values with a separate preview database, Redis namespace/service, storage and email credentials. Link the GitHub repository through Vercel's Git integration, then use the dashboard's **Create Deployment** action with a feature branch or exact commit and the Preview target. Automatic Git deployments remain disabled. The production workflow uses Vercel's REST API, so no Vercel CLI package is required.
+Connect this repository directly to Vercel's GitHub integration. Pushes/merges to `main` trigger deployment; other branches are disabled by `git.deploymentEnabled` in `vercel.json`. No GitHub Actions workflow, GitHub deployment secrets, or REST deployment script is required.
 
-Use the resulting HTTPS URL as the Expo backend origin. The explicit `framework: null` (Other) preset disables Express auto-detection; only `public/` is eligible for static output, and rewrites route requests to the handler. Vercel uses `api/index.ts`; it initializes/reuses the MongoDB connection and does not start an HTTP listener. `vercel.json` caps function duration at 30 seconds. Keep the configured request timeout lower. Large files should later use a dedicated direct-upload design; this implementation deliberately caps uploads at 3 MB to leave room under platform request limits.
+Set these project settings in Vercel:
 
-Set `TRUST_PROXY_HOPS` to the actual verified ingress hop count (normally 1 for a direct Vercel deployment). Do not blindly trust arbitrary forwarded headers; verify client IP behavior before exposing rate-limited endpoints behind additional proxies. In-memory rate limiting is only a single-process development fallback. Production requires Redis because Vercel instances do not share memory.
+| Setting           | Value                                                                                              |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| Root Directory    | Repository root if this is the backend-only repo; `GafforaServer` if importing the parent monorepo |
+| Framework Preset  | Other (`framework: null` is intentional)                                                           |
+| Production Branch | `main`                                                                                             |
+| Node.js           | `24.x` (also pinned in package.json)                                                               |
+| Install Command   | `npm ci --include=dev`                                                                             |
+| Build Command     | `npm run vercel-build`                                                                             |
+| Output Directory  | `public`                                                                                           |
 
-### Main-branch production
+Remove any old dashboard build/ignore overrides that skip builds or invoke GitHub-only scripts. `public` is only static output: the actual backend runs as `api/index.ts`, with all requests rewritten to `/api`. Do not set Output Directory to `dist`, which would expose compiled source as static files. Do not start `src/server.ts` in Vercel.
 
-`.github/workflows/production.yml` triggers only on pushes/merges to `main`. It installs from the lockfile, checks formatting/lint/types, runs both test suites and builds. A separate dependent deployment job has an explicit `refs/heads/main` condition and uses the GitHub `production` environment. Configure required reviewers and branch restrictions on that environment; repository configuration is required to activate the protection. Concurrency prevents overlapping production workflows.
+The build compiles TypeScript and validates **Production** configuration without connecting to external services. Missing/invalid settings fail the build with field names rather than deploying a function that immediately crashes. Runtime imports and infrastructure initialization are inside the handler's error boundary. MongoDB/Redis/storage startup failures return generic JSON 503 and write a safe server log. This does not make unavailable infrastructure healthy.
 
-Create these GitHub environment secrets:
+Add application environment values in **Vercel → Project Settings → Environment Variables → Production**. Your local `.env` is not uploaded. Required configuration:
 
-- `VERCEL_TOKEN`: deployment token with access to the project.
-- `VERCEL_ORG_ID`: Vercel team/account ID.
-- `VERCEL_PROJECT_ID`: target production project ID.
+- `NODE_ENV=production`, `API_PREFIX=/api/v1`.
+- `MONGODB_URI`: reachable MongoDB replica set/Atlas URL. Configure database-user permissions and network access for the deployed function.
+- `REDIS_URL`: reachable Redis TCP/TLS URL (`redis://` or `rediss://`), not an HTTP REST URL. Production rate limiting requires Redis.
+- `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`: distinct random secrets of at least 48 characters.
+- `MAIL_ENCRYPTION_KEY`: 64 hexadecimal characters (32 random bytes); use the same key on the mail worker.
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`. Gmail port 465 requires `SMTP_SECURE=true`.
+- `APP_URL`: your real HTTPS frontend used for verification/reset links, not a localhost URL.
+- `CORS_ORIGINS`: comma-separated exact HTTPS frontend origins without trailing slashes/paths. Native clients without an Origin header are accepted.
+- `STORAGE_PROVIDER=cloudinary` plus `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`; or `STORAGE_PROVIDER=s3` plus `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET_NAME`.
+- `TRUST_PROXY_HOPS=1` for the normal direct Vercel ingress; verify this if another proxy is added. `REQUEST_TIMEOUT_MS=25000` must remain below the 30-second function limit.
 
-Configure application secrets separately in Vercel's **Production** environment. The workflow calls `npm run deploy`, which submits the exact verified GitHub commit SHA to the Vercel REST API with `target: production`, then waits up to ten minutes for READY. Vercel builds that commit using its Production configuration. The script additionally requires GitHub Actions, a push event, and the main branch; it refuses ordinary local invocation. Vercel must have GitHub integration access to this repository. GitHub supplies `GITHUB_ACTIONS`, `GITHUB_EVENT_NAME`, `GITHUB_REF`, `GITHUB_SHA`, and `GITHUB_REPOSITORY_ID` automatically. Independent Vercel Git deployments are disabled in `vercel.json`; ensure dashboard settings do not introduce a parallel deployment path that bypasses verification. Apply database indexes through an approved operational job before admitting production traffic. Do not reuse local/preview credentials in production.
+Use separate production credentials, create database indexes with `npm run db:indexes` against the intended database before traffic, and run `npm run mail:worker` from a separate scheduler/worker host. Deploying the API does not itself deliver queued email. Uploads remain capped at 3 MB.
+
+After connecting and pushing to `main`, check Vercel Build Logs, then request `/api/v1/health/live` and `/api/v1/health/ready` on the deployed URL. The bare `/` route currently returns an API 404; that alone is not a failed deployment. For `FUNCTION_INVOCATION_FAILED`, inspect the function Runtime Logs for that request. A 503 indicates caught startup/configuration/infrastructure failure. Share the exact log if it persists; the original reported error cannot be conclusively diagnosed from its approximate wording.
+
+For optional branch previews later, enable the desired branches under `git.deploymentEnabled` and configure isolated Preview environment values first. The old deployment script is retained only as `npm run deploy:legacy`; the temporarily moved `github/workflows` directory is not used by GitHub or Vercel. It is not part of the active deployment path.
+
+Official references: [Vercel Git configuration](https://vercel.com/docs/project-configuration/git-configuration), [Node.js versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions).
 
 ### Traditional deployment
 
