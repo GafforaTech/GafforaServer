@@ -46,7 +46,8 @@ const transport = nodemailer.createTransport({
   host: env.SMTP_HOST,
   port: env.SMTP_PORT,
   secure: env.SMTP_SECURE,
-  requireTLS: env.NODE_ENV === 'production',
+  // Port 465 starts with TLS; STARTTLS is required only on non-implicit connections.
+  requireTLS: !env.SMTP_SECURE && (Boolean(env.SMTP_USER) || env.NODE_ENV === 'production'),
   auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASSWORD } : undefined,
   connectionTimeout: 10000,
   greetingTimeout: 10000,
@@ -116,6 +117,10 @@ export async function drainMailOutbox(provider: MailProvider = smtpProvider, lim
   );
   return count;
 }
+export async function verifyMailTransport() {
+  await transport.verify();
+}
+
 export function closeMailTransport() {
   transport.close();
 }

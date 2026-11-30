@@ -21,7 +21,8 @@
     "test:coverage": "vitest run --coverage",
     "db:indexes": "tsx scripts/indexes.ts",
     "mail:worker": "tsx scripts/mail-worker.ts",
-    "deploy": "tsx scripts/deploy.ts"
+    "deploy": "tsx scripts/deploy.ts",
+    "mail:verify": "tsx scripts/verify-smtp.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1179.0",

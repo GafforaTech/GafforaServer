@@ -16,6 +16,12 @@ describe('infrastructure configuration', () => {
     CLOUDINARY_API_KEY: 'test-key',
     CLOUDINARY_API_SECRET: 'test-secret',
   });
+  it('requires implicit TLS on SMTP port 465', () => {
+    expect(parseEnv({ ...valid(), SMTP_PORT: 465, SMTP_SECURE: 'true' }).SMTP_SECURE).toBe(true);
+    expect(() => parseEnv({ ...valid(), SMTP_PORT: 465, SMTP_SECURE: 'false' })).toThrow(
+      'Port 465 requires',
+    );
+  });
   it('prefers Cloudinary when both providers are complete', () => {
     expect(
       parseEnv({

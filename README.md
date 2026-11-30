@@ -84,6 +84,8 @@ For local Mailpit use host `127.0.0.1`, port `1025`, `SMTP_SECURE=false`, and bl
 
 Email templates include verification, reset, welcome, password-change and security notifications, with HTML and plain text. Authentication operations enqueue encrypted messages in MongoDB. Run `npm run mail:worker` repeatedly from a scheduler on a worker host (for example once per minute); each run processes a bounded batch. The worker needs the same database, encryption key and SMTP configuration as the API. Install with full `npm ci` because this operational script uses `tsx`.
 
+For Gmail implicit TLS, use `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465` and `SMTP_SECURE=true`, with the account credentials in `.env`. Run `npm run mail:verify` to check TLS connectivity and authentication without sending mail. Restart the API and worker after changing environment values. Run `npm run mail:worker` to process queued messages; SMTP verification alone does not process the outbox.
+
 A queued message has not been sent. SMTP **accepted** means the SMTP server accepted responsibility for it; this is not proof of mailbox **delivery**. Delivery tracking requires provider webhooks and is not implemented. Leases and retries support at-least-once processing, so a crash after acceptance can cause duplicate emails. Monitor failed jobs and backlog. Do not run a detached worker inside a Vercel request.
 
 ### Storage

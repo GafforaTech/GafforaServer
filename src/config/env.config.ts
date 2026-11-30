@@ -72,6 +72,8 @@ const schema = z
       issue('JWT_REFRESH_SECRET', 'Access and refresh secrets must differ');
     if (Boolean(v.SMTP_USER) !== Boolean(v.SMTP_PASSWORD))
       issue('SMTP_USER', 'SMTP credentials must be configured together');
+    if (v.SMTP_PORT === 465 && !v.SMTP_SECURE)
+      issue('SMTP_SECURE', 'Port 465 requires SMTP_SECURE=true for implicit TLS');
     for (const origin of v.CORS_ORIGINS) {
       try {
         const url = new URL(origin);
