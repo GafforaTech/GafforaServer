@@ -108,3 +108,11 @@ export async function verifyCode(req: Request, res: Response) {
   const input = schema.codeVerifySchema.parse(req.body);
   return success(res, await codes.verifyCode(input.email, input.purpose, input.code));
 }
+
+export async function completeSignup(req: Request, res: Response) {
+  return tokenResponse(
+    res,
+    await service.completeSignup(schema.tokenSchema.parse(req.body).token),
+    false,
+  );
+}

@@ -17,3 +17,5 @@ authRouter.post('/resend-verification', validate(schema.emailRequestSchema), con
 
 authRouter.post('/request-code', validate(schema.codeRequestSchema), controller.requestCode);
 authRouter.post('/verify-code', validate(schema.codeVerifySchema), controller.verifyCode);
+
+authRouter.post('/complete-signup', validate(schema.tokenSchema), controller.completeSignup);

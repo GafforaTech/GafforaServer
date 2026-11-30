@@ -68,6 +68,7 @@ export async function verifyCode(email: string, purpose: Purpose, code: string) 
   )
     throw invalid();
   const resetToken = purpose === 'reset' ? randomToken() : null;
+  const signupToken = purpose === 'signup' ? randomToken() : null;
   await mongoose.connection.transaction(async (session) => {
     const consumed = await AuthChallenge.deleteOne(
       { _id: id, digest: challenge.digest, expiresAt: { $gt: new Date() } },
@@ -78,7 +79,11 @@ export async function verifyCode(email: string, purpose: Purpose, code: string) 
       { email, ...(purpose === 'signup' ? { emailVerified: false } : {}) },
       purpose === 'signup'
         ? {
-            $set: { emailVerified: true },
+            $set: {
+              emailVerified: true,
+              signupHash: hashToken(signupToken!),
+              signupExpires: new Date(Date.now() + 600000),
+            },
             $unset: { verificationHash: 1, verificationExpires: 1 },
           }
         : {
@@ -96,5 +101,5 @@ export async function verifyCode(email: string, purpose: Purpose, code: string) 
         session,
       );
   });
-  return { resetToken };
+  return { resetToken, signupToken };
 }

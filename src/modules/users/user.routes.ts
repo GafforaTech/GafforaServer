@@ -6,4 +6,5 @@ export const userRouter = Router();
 userRouter.use(authenticate);
 userRouter.get('/me', controller.me);
 userRouter.patch('/me', controller.update);
+userRouter.put('/me/onboarding', controller.onboarding);
 userRouter.get('/', requirePermissions('users:read'), controller.list);

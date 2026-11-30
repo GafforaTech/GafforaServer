@@ -1,3 +1,5 @@
+import '../src/modules/properties/saved.model.js';
+import '../src/modules/chat/chat.model.js';
 import mongoose from 'mongoose';
 import { connectDatabase, disconnectDatabase } from '../src/config/database.config.js';
 import '../src/modules/users/user.model.js';
@@ -21,3 +23,5 @@ try {
 } finally {
   await disconnectDatabase();
 }
+
+import '../src/modules/recommendations/property.model.js';

@@ -249,3 +249,25 @@ Registration accepts `accountType` (`tenant`, `landlord`, `agent`), `phone`, and
 `POST /api/v1/auth/request-code` accepts `{email, purpose: "signup" | "reset"}`. `POST /api/v1/auth/verify-code` additionally accepts a six-digit `code`; signup verifies email, while reset returns a short-lived `resetToken` for the existing reset-password endpoint. Codes expire after ten minutes, allow five attempts and have a 30-second resend cooldown. Login now requires verified email. Legacy token verification/recovery endpoints remain compatible.
 
 Code emails receive an awaited, targeted SMTP attempt after the transaction commits. Failed delivery stays queued; schedule the existing `npm run mail:worker` outside the request lifecycle for retries. SMTP acceptance is not delivery confirmation. MongoDB must support transactions (Atlas or a replica set). Run `npm run db:indexes` to add the `auth_challenges` expiry index; no destructive database reset or user deletion is required. Existing users retain their records; absent profile categories are presented as tenant and do not affect RBAC permissions.
+
+### Verified signup and personalization
+
+Code verification returns `{resetToken, signupToken}` with only the relevant field non-null. Signup proof expires in ten minutes; `POST /api/v1/auth/complete-signup` takes `{token}` and consumes it transactionally while creating the session. Password changes/reset and logout-all invalidate outstanding signup proofs. User responses never include these hashes. Run `npm run db:indexes` to add the sparse signup-proof index.
+
+`PUT /api/v1/users/me/onboarding` accepts `{action:"skip"}` or `{action:"complete",preferences:{accountType,...}}` and returns the updated User. The validated preference schema differs for tenant, landlord and agent and must match the stored account type. User records store `onboardingStatus` and `preferences`; missing status defaults to pending without deleting or rewriting existing accounts. Saving preferences does not grant agency verification or elevated permissions. See generated OpenAPI for field enums and limits.
+
+### Tenant recommendation profiles
+
+`PUT /api/v1/users/me/onboarding` accepts tenant v2 profiles from `src/contracts/property-preferences.ts`: structured Nigerian state/city/area, property category and subtype, apartment room count, house features, or land area bounds in canonical square metres. Optional device coordinates include reported accuracy. Existing legacy payloads are preserved for compatibility, but users need v2 location detail before recommendation matching.
+
+Saving atomically replaces preferences and increments `preferenceRevision`. Authenticated `GET /api/v1/recommendations?limit=20` reads the latest profile and ranks published, available inventory with explicit matching reasons; it never serves another user's cached ranking. City, area, subtype, rooms and requested house features add ranking weight. Category, state, transaction type, optional budget and land size constrain eligibility. This is transparent content-based ranking, not a trained behavioural model.
+
+The `properties` collection/model defines the future inventory contract. No production listings or listing-write APIs are fabricated by this change. Run `npm run db:indexes` for its compound matching index. Until listing creation/moderation is built and real inventory is published, recommendations correctly return an empty array. Normalized location strings are matched exactly; location aliases and wider geographic search require an address catalogue in a later iteration.
+
+### Tenant browsing and split recommendation profiles
+
+The mobile tenant interface uses authenticated `/api/v1/properties`, `/properties/saved`, `/properties/:id`, `/properties/:id/saved` and `/conversations` routes. See `/api/v1/openapi.json` for methods and schemas. Listing creation/publication remains a separate future workflow; no production inventory is seeded. Records require `status: published` and `available: true` to be visible. `contactPhone` is an explicitly public listing contact; owner account phone/email are never automatically exposed.
+
+Personalization supports v3 `intent: Both` with independently validated `rental` and `purchase` v2 profiles. v2 single profiles remain supported. Match percentages normalize content preference weights; they are not probabilities. Saving new preferences immediately changes ranking and increments preferenceRevision. Saved-property records and conversations are account-scoped. Chat uses polling, not push delivery.
+
+Run `npm run db:indexes` in the deployment environment for declared SavedProperty and Conversation uniqueness/indexes (non-destructive); do not run it against an unintended database. Profile photo associations validate ownership of the uploaded image. Existing collections and user records are preserved.

@@ -1,6 +1,6 @@
 import { createCode } from './code.service.js';
 import mongoose from 'mongoose';
-import { User } from '../users/user.model.js';
+import { User, type UserDocument } from '../users/user.model.js';
 import { userDto } from '../users/user.dto.js';
 import { Session } from './auth.repository.js';
 import type { RegisterDto, LoginDto } from './auth.dto.js';
@@ -59,20 +59,44 @@ export async function login(input: LoginDto) {
   if (!user || !valid) throw invalid();
   if (!user.emailVerified)
     throw new AppError(403, 'EMAIL_NOT_VERIFIED', 'Verify your email before signing in');
+  return createSession(user);
+}
+async function createSession(user: UserDocument, session?: mongoose.ClientSession) {
   const sessionId = new mongoose.Types.ObjectId();
   const refreshToken = issueToken('refresh', user.id, sessionId.toString(), user.tokenVersion);
-  await Session.create({
-    _id: sessionId,
-    userId: user._id,
-    tokenHash: hashToken(refreshToken),
-    expiresAt: new Date(Date.now() + env.JWT_REFRESH_EXPIRES_IN * 1000),
-  });
+  await Session.create(
+    [
+      {
+        _id: sessionId,
+        userId: user._id,
+        tokenHash: hashToken(refreshToken),
+        expiresAt: new Date(Date.now() + env.JWT_REFRESH_EXPIRES_IN * 1000),
+      },
+    ],
+    session ? { session } : {},
+  );
   return {
     user: userDto(user),
     accessToken: issueToken('access', user.id, sessionId.toString(), user.tokenVersion),
     refreshToken,
     expiresIn: env.JWT_ACCESS_EXPIRES_IN,
   };
+}
+export async function completeSignup(token: string) {
+  return mongoose.connection.transaction(async (session) => {
+    const user = await User.findOneAndUpdate(
+      { signupHash: hashToken(token), signupExpires: { $gt: new Date() }, emailVerified: true },
+      { $unset: { signupHash: 1, signupExpires: 1 } },
+      { session, returnDocument: 'after' },
+    );
+    if (!user)
+      throw new AppError(
+        401,
+        'SIGNUP_EXPIRED',
+        'Please sign in to continue. Your email is already verified.',
+      );
+    return createSession(user, session);
+  });
 }
 export async function refresh(token: string) {
   const claims = verifyToken(token, 'refresh');
@@ -107,7 +131,10 @@ export async function logout(userId: string, sessionId: string) {
   await Session.updateOne({ _id: sessionId, userId }, { $set: { revokedAt: new Date() } });
 }
 export async function invalidateSessions(userId: string) {
-  await User.updateOne({ _id: userId }, { $inc: { tokenVersion: 1 } });
+  await User.updateOne(
+    { _id: userId },
+    { $inc: { tokenVersion: 1 }, $unset: { signupHash: 1, signupExpires: 1 } },
+  );
   await Session.updateMany({ userId, revokedAt: null }, { $set: { revokedAt: new Date() } });
 }
 export async function forgotPassword(email: string) {
@@ -132,7 +159,7 @@ export async function resetPassword(token: string, password: string) {
       { resetHash: hashToken(token), resetExpires: { $gt: new Date() } },
       {
         $set: { passwordHash },
-        $unset: { resetHash: 1, resetExpires: 1 },
+        $unset: { resetHash: 1, resetExpires: 1, signupHash: 1, signupExpires: 1 },
         $inc: { tokenVersion: 1 },
       },
       { returnDocument: 'after', session },
@@ -158,7 +185,7 @@ export async function changePassword(userId: string, currentPassword: string, pa
       { _id: userId, passwordHash: user.passwordHash },
       {
         $set: { passwordHash },
-        $unset: { resetHash: 1, resetExpires: 1 },
+        $unset: { resetHash: 1, resetExpires: 1, signupHash: 1, signupExpires: 1 },
         $inc: { tokenVersion: 1 },
       },
       { session },

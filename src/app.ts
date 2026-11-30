@@ -1,3 +1,6 @@
+import { chatRouter } from './modules/chat/chat.routes.js';
+import { propertyRouter } from './modules/properties/property.routes.js';
+import { recommendationsRouter } from './modules/recommendations/recommendations.routes.js';
 import { randomUUID } from 'node:crypto';
 import express from 'express';
 import helmet from 'helmet';
@@ -56,6 +59,9 @@ app.use(
   authRouter,
 );
 app.use(`${env.API_PREFIX}/users`, userRouter);
+app.use(`${env.API_PREFIX}/recommendations`, recommendationsRouter);
+app.use(`${env.API_PREFIX}/properties`, propertyRouter);
+app.use(`${env.API_PREFIX}/conversations`, chatRouter);
 app.use(`${env.API_PREFIX}/storage`, storageRouter);
 app.use(`${env.API_PREFIX}/email`, emailRouter);
 app.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));
