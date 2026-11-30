@@ -8,7 +8,6 @@ Object.assign(process.env, {
   SMTP_HOST: 'localhost',
   SMTP_PORT: '1025',
   SMTP_FROM_EMAIL: 'test@example.test',
-  APP_URL: 'http://localhost:8081',
   MAIL_ENCRYPTION_KEY: randomBytes(32).toString('hex'),
   CLOUDINARY_CLOUD_NAME: 'test-cloud',
   CLOUDINARY_API_KEY: '123456',

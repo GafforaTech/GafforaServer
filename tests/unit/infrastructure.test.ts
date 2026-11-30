@@ -9,7 +9,6 @@ import type { StorageProvider } from '../../src/modules/storage/storage.types.js
 describe('infrastructure configuration', () => {
   const valid = () => ({
     ...env,
-    CORS_ORIGINS: 'http://localhost:8081',
     SMTP_SECURE: 'false',
     STORAGE_PROVIDER: 'auto',
     CLOUDINARY_CLOUD_NAME: 'test',
@@ -85,7 +84,9 @@ describe('transactional email', () => {
     });
     expect(rendered.html).toContain('&lt;script&gt;');
     expect(rendered.html).not.toContain('<script>');
-    expect(rendered.text).toContain('verify-email?token=abc');
+    expect(rendered.text).toContain('single-use token');
+    expect(rendered.text).toContain('abc');
+    expect(rendered.text).not.toContain('https://');
   });
 });
 describe('upload validation', () => {

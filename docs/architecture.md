@@ -18,7 +18,7 @@ Storage uses a common interface. Automatic selection prefers complete Cloudinary
 
 Nodemailer is the only SMTP transport. Transactional messages enter a MongoDB outbox; sensitive payloads are encrypted at rest. A separate worker leases jobs and retries failures. SMTP acceptance is not mailbox delivery. At-least-once processing can produce a duplicate message after a crash between SMTP acceptance and persistence; providers do not offer a universal exactly-once SMTP contract.
 
-Redis provides shared rate-limit state. In-memory limits are suitable only for development or a single process. CORS is a browser policy, not authorization; all protected endpoints independently validate bearer tokens and server-side permissions.
+Redis provides shared rate-limit state. In-memory limits are suitable only for development or a single process. The API targets native mobile clients without browser CORS middleware. Protected endpoints validate bearer tokens and server-side permissions. Optional cookie refresh is restricted to the backend’s own origin.
 
 ## Deployment and real-time extensions
 

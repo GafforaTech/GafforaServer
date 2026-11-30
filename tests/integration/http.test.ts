@@ -10,10 +10,15 @@ describe('application boundary', () => {
     expect((await request(app).get('/api/v1/users/me')).status).toBe(401);
     expect((await request(app).post('/api/v1/storage')).status).toBe(401);
   });
-  it('rejects unknown origins', async () => {
-    expect(
-      (await request(app).get('/api/v1/health').set('Origin', 'https://untrusted.example')).status,
-    ).toBe(403);
+  it('accepts native requests without requiring browser CORS headers', async () => {
+    const response = await request(app).get('/api/v1/health/live');
+    expect(response.status).toBe(200);
+    expect(response.headers['access-control-allow-origin']).toBeUndefined();
+    const withOrigin = await request(app)
+      .get('/api/v1/health/live')
+      .set('Origin', 'https://untrusted.example');
+    expect(withOrigin.status).toBe(200);
+    expect(withOrigin.headers['access-control-allow-origin']).toBeUndefined();
   });
   it('returns JSON errors and correlation IDs', async () => {
     const r = await request(app).get('/missing');

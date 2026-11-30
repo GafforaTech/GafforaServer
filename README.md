@@ -50,33 +50,31 @@ The default port is 4000. Swagger UI is at `http://localhost:4000/api/v1/docs`; 
 
 All environment values go through Zod in `src/config/env.config.ts`. Invalid configuration aborts initialization with field names and validation explanations. `.env.example` lists every supported variable; it intentionally contains no usable secrets.
 
-| Variables                                                                        | Configuration                                                                |
-| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `NODE_ENV`, `PORT`, `API_PREFIX`                                                 | Runtime mode, listener port and versioned prefix                             |
-| `MONGODB_URI`                                                                    | Environment-specific replica-set database URI                                |
-| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`                                        | Independently generated keys; production requires at least 48 characters     |
-| `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN`                                | Lifetimes in **seconds**, default 900 and 2592000                            |
-| `JWT_ISSUER`, `JWT_AUDIENCE`                                                     | Must remain consistent across API instances                                  |
-| `BCRYPT_SALT_ROUNDS`                                                             | 10–15, default 12                                                            |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`                                          | SMTP endpoint; true means implicit TLS, normally port 465                    |
-| `SMTP_USER`, `SMTP_PASSWORD`                                                     | Both configured together; required in production                             |
-| `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`                                              | Verified sender identity                                                     |
-| `MAIL_ENCRYPTION_KEY`                                                            | 32 random bytes encoded as 64 hex characters; protects queued mail payloads  |
-| `APP_URL`                                                                        | Web application URL used in verification/reset messages; HTTPS in production |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`           | Complete Cloudinary account credentials                                      |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET_NAME` | Complete S3 configuration                                                    |
-| `STORAGE_PROVIDER`                                                               | `auto`, `cloudinary`, or `s3`                                                |
-| `CORS_ORIGINS`                                                                   | Comma-separated exact origins, no wildcard or paths; HTTPS in production     |
-| `REDIS_URL`                                                                      | Shared Redis URL, required in production; prefer TLS (`rediss://`) remotely  |
-| `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX_REQUESTS`, `AUTH_RATE_LIMIT_MAX`         | Global and sensitive-endpoint request budgets                                |
-| `TRUST_PROXY_HOPS`                                                               | Default 0; set only for your verified proxy topology                         |
-| `REQUEST_TIMEOUT_MS`                                                             | HTTP timeout, shorter than deployment function duration                      |
-| `UPLOAD_MAX_BYTES`                                                               | Maximum 3,000,000 bytes                                                      |
-| `LOG_LEVEL`, `VERCEL_URL`                                                        | Logging and deployment context                                               |
+| Variables                                                                        | Configuration                                                               |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `NODE_ENV`, `PORT`, `API_PREFIX`                                                 | Runtime mode, listener port and versioned prefix                            |
+| `MONGODB_URI`                                                                    | Environment-specific replica-set database URI                               |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`                                        | Independently generated keys; production requires at least 48 characters    |
+| `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN`                                | Lifetimes in **seconds**, default 900 and 2592000                           |
+| `JWT_ISSUER`, `JWT_AUDIENCE`                                                     | Must remain consistent across API instances                                 |
+| `BCRYPT_SALT_ROUNDS`                                                             | 10–15, default 12                                                           |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`                                          | SMTP endpoint; true means implicit TLS, normally port 465                   |
+| `SMTP_USER`, `SMTP_PASSWORD`                                                     | Both configured together; required in production                            |
+| `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`                                              | Verified sender identity                                                    |
+| `MAIL_ENCRYPTION_KEY`                                                            | 32 random bytes encoded as 64 hex characters; protects queued mail payloads |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`           | Complete Cloudinary account credentials                                     |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET_NAME` | Complete S3 configuration                                                   |
+| `STORAGE_PROVIDER`                                                               | `auto`, `cloudinary`, or `s3`                                               |
+| `REDIS_URL`                                                                      | Shared Redis URL, required in production; prefer TLS (`rediss://`) remotely |
+| `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX_REQUESTS`, `AUTH_RATE_LIMIT_MAX`         | Global and sensitive-endpoint request budgets                               |
+| `TRUST_PROXY_HOPS`                                                               | Default 0; set only for your verified proxy topology                        |
+| `REQUEST_TIMEOUT_MS`                                                             | HTTP timeout, shorter than deployment function duration                     |
+| `UPLOAD_MAX_BYTES`                                                               | Maximum 3,000,000 bytes                                                     |
+| `LOG_LEVEL`, `VERCEL_URL`                                                        | Logging and deployment context                                              |
 
 Generate each JWT secret separately with `openssl rand -hex 48`; generate the mail encryption key with `openssl rand -hex 32`. Store them in the deployment secret manager. Changing JWT secrets invalidates existing tokens. Retain the mail encryption key until all jobs encrypted with it have drained; this foundation does not implement multi-key mail decryption.
 
-Production also requires authenticated SMTP, shared Redis, HTTPS application URL and explicit HTTPS browser origins. Native mobile requests need no Origin header; CORS does not replace bearer authentication. Never ship server credentials in an Expo public environment variable.
+Production requires authenticated SMTP and shared Redis. Expo Go and Android emulator clients use the deployed HTTPS backend URL and JSON tokens; the backend does not configure browser cross-origin access. Never ship server credentials in an Expo public environment variable.
 
 ### Email
 
@@ -144,8 +142,6 @@ Add application environment values in **Vercel → Project Settings → Environm
 - `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`: distinct random secrets of at least 48 characters.
 - `MAIL_ENCRYPTION_KEY`: 64 hexadecimal characters (32 random bytes); use the same key on the mail worker.
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`. Gmail port 465 requires `SMTP_SECURE=true`.
-- `APP_URL`: your real HTTPS frontend used for verification/reset links, not a localhost URL.
-- `CORS_ORIGINS`: comma-separated exact HTTPS frontend origins without trailing slashes/paths. Native clients without an Origin header are accepted.
 - `STORAGE_PROVIDER=cloudinary` plus `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`; or `STORAGE_PROVIDER=s3` plus `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET_NAME`.
 - `TRUST_PROXY_HOPS=1` for the normal direct Vercel ingress; verify this if another proxy is added. `REQUEST_TIMEOUT_MS=25000` must remain below the 30-second function limit.
 
@@ -189,7 +185,7 @@ All paths below are relative to `/api/v1`. Successful JSON responses use `{succe
 
 User listing accepts `page`, `limit` (maximum 100), literal name `search`, `role`, `sort=createdAt|name` and `order=asc|desc`. Registration assigns `USER`; there is no public role-escalation API. Provision initial administrator roles through a controlled database operation by an authorized operator. Access middleware rechecks persisted identity/session state, so invalidation applies to existing access JWTs too.
 
-Passwords require at least 12 characters with lowercase, uppercase and a digit; they may not exceed 72 UTF-8 bytes. Email/reset tokens are single-use and expiring. Reset and password change invalidate existing sessions. Login returns access and refresh tokens plus the user. Refresh rotates the refresh credential; replay revokes the affected session. Rotation never extends the absolute session lifetime established at login (default 30 days); sign in again when it expires. Cookie mode uses HTTP-only, same-site cookies and omits the refresh token from JSON. Browser cookie refresh requires an allowed Origin; native clients should use the independent JSON bearer flow.
+Passwords require at least 12 characters with lowercase, uppercase and a digit; they may not exceed 72 UTF-8 bytes. Email/reset tokens are single-use and expiring. Reset and password change invalidate existing sessions. Login returns access and refresh tokens plus the user. Refresh rotates the refresh credential; replay revokes the affected session. Rotation never extends the absolute session lifetime established at login (default 30 days); sign in again when it expires. Cookie mode uses HTTP-only, same-site cookies and omits the refresh token from JSON. Optional browser cookie refresh requires the backend’s own origin; native clients should use the independent JSON bearer flow.
 
 ## Expo / React Native integration
 
@@ -243,3 +239,5 @@ For multipart uploads, build React Native `FormData` with a `file` value contain
 Real provider credentials, DNS email authentication, production database/Redis provisioning, initial administrator provisioning and GitHub environment protection are operator tasks. No deployment or real provider delivery is implied by passing local tests. Monitor readiness, Pino request IDs, database errors and the durable mail backlog. Readiness does not guarantee external provider delivery or validate every credential on every request. Keep secrets out of logs and rotate credentials using an operational rollout plan.
 
 Deployment API contract: [Vercel create deployment](https://vercel.com/docs/rest-api/deployments/create-a-new-deployment). Deployment credentials and real provider integrations require external verification.
+
+Verification and reset emails contain the existing expiring, single-use token without a frontend link. This is the current 64-character token contract, not the planned six-digit OTP flow. Mobile token consumption/OTP integration remains a separate task. Configure Expo `EXPO_PUBLIC_API_URL=https://your-backend.vercel.app/api/v1` and restart Metro after changes. The backend requires no frontend URL or browser origin list.

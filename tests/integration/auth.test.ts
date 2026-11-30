@@ -139,7 +139,15 @@ describe('authentication with MongoDB transactions', () => {
     await request(app)
       .post('/api/v1/auth/refresh')
       .set('Cookie', cookie)
-      .set('Origin', 'http://localhost:8081')
+      .set('Host', 'api.example.test')
+      .set('Origin', 'https://untrusted.example')
+      .send({ useCookie: true })
+      .expect(403);
+    await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookie)
+      .set('Host', 'api.example.test')
+      .set('Origin', 'http://api.example.test')
       .send({ useCookie: true })
       .expect(200);
     await request(app)

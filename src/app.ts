@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import express from 'express';
 import helmet from 'helmet';
-import cors from 'cors';
 import { pinoHttp } from 'pino-http';
 import swaggerUi from 'swagger-ui-express';
 import { env } from './config/env.config.js';
@@ -33,16 +32,6 @@ app.use(
   }),
 );
 app.use(helmet());
-app.use(
-  cors({
-    origin: (origin, done) => {
-      if (!origin || env.CORS_ORIGINS.includes(origin)) done(null, true);
-      else done(new AppError(403, 'CORS_FORBIDDEN', 'Origin is not allowed'));
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-  }),
-);
 app.use(express.json({ limit: '32kb' }));
 app.use((req, res, next) => {
   res.setTimeout(env.REQUEST_TIMEOUT_MS, () => {

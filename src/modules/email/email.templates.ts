@@ -1,4 +1,3 @@
-import { env } from '../../config/env.config.js';
 import type { MailRequest, RenderedMail } from './email.types.js';
 const escapeHtml = (value: string) =>
   value.replace(
@@ -13,11 +12,10 @@ export function renderMail(input: MailRequest): RenderedMail {
     passwordChanged: 'Your password was changed',
     security: 'Account security notification',
   }[input.template];
-  const action = input.template === 'verification' ? 'verify-email' : 'reset-password';
-  const link = `${env.APP_URL.replace(/\/$/, '')}/${action}?token=${encodeURIComponent(input.variables.token ?? '')}`;
+  const token = input.variables.token ?? '';
   const content =
     input.template === 'verification' || input.template === 'reset'
-      ? `Use the following link to ${input.template === 'verification' ? 'verify your email address' : 'reset your password'}: ${link}. If you did not request this, ignore this email.`
+      ? `Use the following single-use token to ${input.template === 'verification' ? 'verify your email address' : 'reset your password'}: ${token}. If you did not request this, ignore this email.`
       : input.template === 'welcome'
         ? 'Your email is verified. Your Gaffora account is ready.'
         : 'A security change was made to your account. If this was not you, reset your password immediately.';

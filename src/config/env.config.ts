@@ -35,7 +35,6 @@ const schema = z
     SMTP_FROM_EMAIL: z.email(),
     SMTP_FROM_NAME: z.string().min(1).default('Gaffora'),
     MAIL_ENCRYPTION_KEY: z.string().regex(/^[a-fA-F0-9]{64}$/),
-    APP_URL: z.url().refine((v) => /^https?:\/\//.test(v), 'Expected HTTP(S) URL'),
     CLOUDINARY_CLOUD_NAME: optionalString,
     CLOUDINARY_API_KEY: optionalString,
     CLOUDINARY_API_SECRET: optionalString,
@@ -44,15 +43,6 @@ const schema = z
     AWS_REGION: optionalString,
     AWS_S3_BUCKET_NAME: optionalString,
     STORAGE_PROVIDER: z.enum(['auto', 'cloudinary', 's3']).default('auto'),
-    CORS_ORIGINS: z
-      .string()
-      .default('http://localhost:8081')
-      .transform((v) =>
-        v
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-      ),
     RATE_LIMIT_WINDOW_MS: integer(900000),
     RATE_LIMIT_MAX_REQUESTS: integer(100),
     AUTH_RATE_LIMIT_MAX: integer(10),
@@ -74,21 +64,10 @@ const schema = z
       issue('SMTP_USER', 'SMTP credentials must be configured together');
     if (v.SMTP_PORT === 465 && !v.SMTP_SECURE)
       issue('SMTP_SECURE', 'Port 465 requires SMTP_SECURE=true for implicit TLS');
-    for (const origin of v.CORS_ORIGINS) {
-      try {
-        const url = new URL(origin);
-        if (url.origin !== origin || !['http:', 'https:'].includes(url.protocol)) throw new Error();
-      } catch {
-        issue('CORS_ORIGINS', 'Provide comma-separated HTTP(S) origins without paths or wildcards');
-      }
-    }
     if (v.REDIS_URL && !/^rediss?:\/\//.test(v.REDIS_URL))
       issue('REDIS_URL', 'Expected redis:// or rediss:// URL');
     if (v.NODE_ENV === 'production') {
       if (!v.REDIS_URL) issue('REDIS_URL', 'Production requires a shared Redis limiter');
-      if (!v.CORS_ORIGINS.length || v.CORS_ORIGINS.some((o) => !o.startsWith('https://')))
-        issue('CORS_ORIGINS', 'Production requires explicit HTTPS origins');
-      if (!v.APP_URL.startsWith('https://')) issue('APP_URL', 'Production requires HTTPS');
       for (const key of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'] as const)
         if (
           v[key].length < 48 ||

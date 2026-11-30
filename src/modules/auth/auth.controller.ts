@@ -12,12 +12,12 @@ function refreshCredential(req: Request, body: { refreshToken?: string }) {
   if (body.refreshToken) return body.refreshToken;
   // Cookie refresh requires a same-origin browser request; native clients send JSON.
   const origin = req.headers.origin;
-  const origins = env.CORS_ORIGINS;
-  if (!origin || !origins.includes(origin))
+  const sameOrigin = `${req.protocol}://${req.get('host')}`;
+  if (!origin || origin !== sameOrigin)
     throw new AppError(
       403,
       'ORIGIN_REQUIRED',
-      'A trusted Origin is required for cookie authentication',
+      'A same-origin request is required for cookie authentication',
     );
   const cookie = req.headers.cookie
     ?.split(';')
