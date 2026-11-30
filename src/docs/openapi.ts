@@ -541,6 +541,7 @@ export const openapi = {
                     description: `Maximum ${env.UPLOAD_MAX_BYTES} bytes; supported file signatures are validated`,
                   },
                   visibility: { enum: ['private', 'public'], default: 'private' },
+                  purpose: { enum: ['uploads', 'profile-photo'], default: 'uploads' },
                 },
               },
             },

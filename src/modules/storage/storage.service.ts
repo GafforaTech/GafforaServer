@@ -7,11 +7,18 @@ import type { StorageProvider } from './storage.types.js';
 export const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4'];
 export class StorageService {
   constructor(private readonly provider: StorageProvider = getStorage()) {}
-  async upload(owner: string, file: Express.Multer.File, visibility: 'public' | 'private') {
+  async upload(
+    owner: string,
+    file: Express.Multer.File,
+    visibility: 'public' | 'private',
+    purpose: 'uploads' | 'profile-photo' = 'uploads',
+  ) {
     const actual = await fileTypeFromBuffer(file.buffer);
     if (!actual || !allowedMimeTypes.includes(actual.mime) || actual.mime !== file.mimetype)
       throw new AppError(400, 'INVALID_FILE', 'File content does not match an allowed MIME type');
-    const key = `gaffora/${randomUUID()}`;
+    if (purpose === 'profile-photo' && !actual.mime.startsWith('image/'))
+      throw new AppError(400, 'INVALID_FILE', 'Profile photos must be images');
+    const key = `gaffora/users/${owner}/${purpose}/${randomUUID()}`;
     const record = await StorageAsset.create({
       owner,
       key,

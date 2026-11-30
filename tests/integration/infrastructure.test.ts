@@ -1,3 +1,5 @@
+import { User } from '../../src/modules/users/user.model.js';
+import { getUser, updateUser } from '../../src/modules/users/user.service.js';
 import { Readable } from 'node:stream';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
@@ -89,8 +91,13 @@ describe('storage persistence with mocked external provider', () => {
       filename: '',
       path: '',
     };
-    const result = await service.upload(owner, file, 'private');
+    const result = await service.upload(owner, file, 'private', 'profile-photo');
     expect(provider.upload).toHaveBeenCalledOnce();
+    expect(provider.upload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: expect.stringContaining(`gaffora/users/${owner}/profile-photo/`),
+      }),
+    );
     await expect(service.metadata(stranger, result.id)).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
@@ -98,8 +105,25 @@ describe('storage persistence with mocked external provider', () => {
       url: 'https://signed.example',
       visibility: 'private',
     });
+    await User.create({
+      _id: owner,
+      email: `${owner}@example.com`,
+      name: 'Photo test',
+      passwordHash: 'test-only',
+    });
+    await updateUser(owner, { avatarAssetId: result.id });
+    expect((await getUser(owner)).avatarAssetId).toBe(result.id);
+    await expect(updateUser(stranger, { avatarAssetId: result.id })).rejects.toMatchObject({
+      code: 'INVALID_AVATAR',
+    });
+    const replacement = await service.upload(owner, file, 'private', 'profile-photo');
+    expect(replacement.id).not.toBe(result.id);
+    await updateUser(owner, { avatarAssetId: replacement.id });
+    expect((await getUser(owner)).avatarAssetId).toBe(replacement.id);
+    await service.delete(owner, replacement.id);
+    await User.deleteOne({ _id: owner });
     await service.delete(owner, result.id);
-    expect(provider.delete).toHaveBeenCalledOnce();
+    expect(provider.delete).toHaveBeenCalledTimes(2);
     expect(await StorageAsset.countDocuments()).toBe(0);
   });
   it('keeps failed upload records discoverable for cleanup', async () => {

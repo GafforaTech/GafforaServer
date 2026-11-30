@@ -19,6 +19,7 @@ export class CloudinaryProvider implements StorageProvider {
       const stream = cloudinary.uploader.upload_stream(
         {
           public_id: input.key,
+          asset_folder: input.key.substring(0, input.key.lastIndexOf('/')),
           resource_type: this.resource(input),
           type: input.visibility === 'private' ? 'authenticated' : 'upload',
           overwrite: false,
@@ -63,7 +64,7 @@ export class CloudinaryProvider implements StorageProvider {
           resource_type: this.resource(object),
           type: 'authenticated',
           expires_at: Math.floor(Date.now() / 1000) + 300,
-          attachment: true,
+          attachment: false,
         },
       );
     return cloudinary.url(object.key, {
