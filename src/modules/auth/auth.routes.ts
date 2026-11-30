@@ -14,3 +14,6 @@ authRouter.post('/reset-password', validate(schema.resetSchema), controller.rese
 authRouter.post('/change-password', authenticate, validate(schema.changeSchema), controller.change);
 authRouter.post('/verify-email', validate(schema.tokenSchema), controller.verify);
 authRouter.post('/resend-verification', validate(schema.emailRequestSchema), controller.resend);
+
+authRouter.post('/request-code', validate(schema.codeRequestSchema), controller.requestCode);
+authRouter.post('/verify-code', validate(schema.codeVerifySchema), controller.verifyCode);

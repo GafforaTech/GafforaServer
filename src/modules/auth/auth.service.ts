@@ -1,3 +1,4 @@
+import { createCode } from './code.service.js';
 import mongoose from 'mongoose';
 import { User } from '../users/user.model.js';
 import { userDto } from '../users/user.dto.js';
@@ -6,17 +7,23 @@ import type { RegisterDto, LoginDto } from './auth.dto.js';
 import { hashPassword, verifyPassword } from '../../services/password.service.js';
 import { issueToken, verifyToken } from '../../services/jwt.service.js';
 import { randomToken, hashToken } from '../../services/token.service.js';
-import { enqueueMail } from '../email/email.service.js';
+import { enqueueMail, deliverQueuedMail } from '../email/email.service.js';
 import { env } from '../../config/env.config.js';
 import { AppError } from '../../utils/app-error.js';
 let fallbackHash: Promise<string> | undefined;
 const invalid = () => new AppError(401, 'INVALID_CREDENTIALS', 'Invalid credentials');
 export async function register(input: RegisterDto) {
+  let mailId: string | undefined;
   const passwordHash = await hashPassword(input.password);
   const token = randomToken();
   const user = new User({
     email: input.email,
-    name: input.name,
+    name: input.accountType === 'agent' ? input.agencyName : input.name,
+    phone: input.phone,
+    accountType: input.accountType,
+    agencyName: input.accountType === 'agent' ? input.agencyName : undefined,
+    officeAddress: input.accountType === 'agent' ? input.officeAddress : undefined,
+    agentVerification: input.accountType === 'agent' ? 'pending' : 'not_applicable',
     passwordHash,
     verificationHash: hashToken(token),
     verificationExpires: new Date(Date.now() + 86400000),
@@ -24,16 +31,23 @@ export async function register(input: RegisterDto) {
   try {
     await mongoose.connection.transaction(async (session) => {
       await user.save({ session });
-      await enqueueMail(
-        { to: user.email, template: 'verification', variables: { name: user.name, token } },
-        session,
-      );
+      if (input.delivery === 'code') {
+        user.verificationHash = undefined;
+        user.verificationExpires = undefined;
+        await user.save({ session });
+        mailId = await createCode(user.email, 'signup', user.name, session);
+      } else
+        await enqueueMail(
+          { to: user.email, template: 'verification', variables: { name: user.name, token } },
+          session,
+        );
     });
   } catch (error) {
     if (error instanceof mongoose.mongo.MongoServerError && error.code === 11000)
       throw new AppError(409, 'ACCOUNT_EXISTS', 'An account with this email already exists');
     throw error;
   }
+  if (mailId) await deliverQueuedMail(mailId);
   return userDto(user);
 }
 export async function login(input: LoginDto) {
@@ -43,6 +57,8 @@ export async function login(input: LoginDto) {
   const fallback = await fallbackHash;
   const valid = await verifyPassword(input.password, user?.passwordHash ?? fallback);
   if (!user || !valid) throw invalid();
+  if (!user.emailVerified)
+    throw new AppError(403, 'EMAIL_NOT_VERIFIED', 'Verify your email before signing in');
   const sessionId = new mongoose.Types.ObjectId();
   const refreshToken = issueToken('refresh', user.id, sessionId.toString(), user.tokenVersion);
   await Session.create({

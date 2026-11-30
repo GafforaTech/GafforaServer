@@ -11,8 +11,34 @@ export const passwordSchema = z
   .regex(/[A-Z]/, 'Include an uppercase letter')
   .regex(/[0-9]/, 'Include a number');
 export const registerSchema = z
-  .object({ email: emailSchema, name: z.string().trim().min(1).max(100), password: passwordSchema })
+  .object({
+    email: emailSchema,
+    name: z.string().trim().min(1).max(150).optional(),
+    password: passwordSchema,
+    phone: z
+      .string()
+      .regex(/^\+?[\d\s()-]{7,20}$/)
+      .transform((v) => v.replace(/[\s()-]/g, ''))
+      .optional(),
+    accountType: z.enum(['tenant', 'landlord', 'agent']).default('tenant'),
+    agencyName: z.string().trim().min(1).max(150).optional(),
+    officeAddress: z.string().trim().min(1).max(300).optional(),
+    delivery: z.enum(['token', 'code']).default('token'),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    for (const field of v.accountType === 'agent'
+      ? (['agencyName', 'officeAddress'] as const)
+      : (['name'] as const)) {
+      if (!v[field]) ctx.addIssue({ code: 'custom', path: [field], message: 'Required' });
+    }
+    if (v.delivery === 'code' && !v.phone)
+      ctx.addIssue({ code: 'custom', path: ['phone'], message: 'Required' });
+  });
+export const codeRequestSchema = z
+  .object({ email: emailSchema, purpose: z.enum(['signup', 'reset']) })
   .strict();
+export const codeVerifySchema = codeRequestSchema.extend({ code: z.string().regex(/^\d{6}$/) });
 export const loginSchema = z
   .object({
     email: emailSchema,

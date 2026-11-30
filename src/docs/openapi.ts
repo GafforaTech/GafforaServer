@@ -67,6 +67,13 @@ export const openapi = {
   components: {
     securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
     schemas: {
+      CodeRequest: z.toJSONSchema(auth.codeRequestSchema, { io: 'input' }),
+      CodeVerify: z.toJSONSchema(auth.codeVerifySchema, { io: 'input' }),
+      CodeResponse: envelope({
+        type: 'object',
+        properties: { resetToken: { type: ['string', 'null'] } },
+        required: ['resetToken'],
+      }),
       Register: z.toJSONSchema(auth.registerSchema, { io: 'input' }),
       Login: z.toJSONSchema(auth.loginSchema, { io: 'input' }),
       Refresh: z.toJSONSchema(auth.refreshSchema, { io: 'input' }),
@@ -93,6 +100,11 @@ export const openapi = {
           email: { type: 'string', format: 'email' },
           name: { type: 'string' },
           role: { enum: ['USER', 'ADMIN', 'SUPER_ADMIN'] },
+          phone: { type: ['string', 'null'] },
+          accountType: { enum: ['tenant', 'landlord', 'agent'] },
+          agencyName: { type: ['string', 'null'] },
+          officeAddress: { type: ['string', 'null'] },
+          agentVerification: { enum: ['not_applicable', 'pending', 'verified'] },
           emailVerified: { type: 'boolean' },
           createdAt: { type: 'string', format: 'date-time' },
         },
@@ -139,6 +151,23 @@ export const openapi = {
     },
   },
   paths: {
+    '/auth/request-code': {
+      post: operation(
+        'Request a six-digit email code (30-second cooldown, ten-minute expiry)',
+        'Auth',
+        'CodeRequest',
+        'EmptyResponse',
+        202,
+      ),
+    },
+    '/auth/verify-code': {
+      post: operation(
+        'Consume a code (five attempts); reset purpose returns a single-use reset token',
+        'Auth',
+        'CodeVerify',
+        'CodeResponse',
+      ),
+    },
     '/auth/register': {
       post: operation(
         'Register and queue email verification',

@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { connectDatabase, disconnectDatabase } from '../src/config/database.config.js';
 import '../src/modules/users/user.model.js';
 import '../src/modules/auth/auth.repository.js';
+import '../src/modules/auth/code.model.js';
 import '../src/modules/email/email.model.js';
 import '../src/modules/storage/storage.model.js';
 import { logger } from '../src/utils/logger.util.js';

@@ -1,3 +1,4 @@
+import * as codes from './code.service.js';
 import type { Request, Response } from 'express';
 import * as service from './auth.service.js';
 import * as schema from './auth.validator.js';
@@ -96,4 +97,14 @@ export async function verify(req: Request, res: Response) {
 export async function resend(req: Request, res: Response) {
   await service.resendVerification(schema.emailRequestSchema.parse(req.body).email);
   return success(res, null, 'If eligible, verification instructions have been queued', 202);
+}
+
+export async function requestCode(req: Request, res: Response) {
+  const input = schema.codeRequestSchema.parse(req.body);
+  await codes.requestCode(input.email, input.purpose);
+  return success(res, null, 'If eligible, a code has been queued', 202);
+}
+export async function verifyCode(req: Request, res: Response) {
+  const input = schema.codeVerifySchema.parse(req.body);
+  return success(res, await codes.verifyCode(input.email, input.purpose, input.code));
 }

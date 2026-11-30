@@ -241,3 +241,11 @@ Real provider credentials, DNS email authentication, production database/Redis p
 Deployment API contract: [Vercel create deployment](https://vercel.com/docs/rest-api/deployments/create-a-new-deployment). Deployment credentials and real provider integrations require external verification.
 
 Verification and reset emails contain the existing expiring, single-use token without a frontend link. This is the current 64-character token contract, not the planned six-digit OTP flow. Mobile token consumption/OTP integration remains a separate task. Configure Expo `EXPO_PUBLIC_API_URL=https://your-backend.vercel.app/api/v1` and restart Metro after changes. The backend requires no frontend URL or browser origin list.
+
+### Mobile authentication
+
+Registration accepts `accountType` (`tenant`, `landlord`, `agent`), `phone`, and `delivery: "code"`. Tenant/landlord require `name`; agents require `agencyName` and `officeAddress`. Agents start pending verification with ordinary USER permissions. Responses contain only the public profile fields.
+
+`POST /api/v1/auth/request-code` accepts `{email, purpose: "signup" | "reset"}`. `POST /api/v1/auth/verify-code` additionally accepts a six-digit `code`; signup verifies email, while reset returns a short-lived `resetToken` for the existing reset-password endpoint. Codes expire after ten minutes, allow five attempts and have a 30-second resend cooldown. Login now requires verified email. Legacy token verification/recovery endpoints remain compatible.
+
+Code emails receive an awaited, targeted SMTP attempt after the transaction commits. Failed delivery stays queued; schedule the existing `npm run mail:worker` outside the request lifecycle for retries. SMTP acceptance is not delivery confirmation. MongoDB must support transactions (Atlas or a replica set). Run `npm run db:indexes` to add the `auth_challenges` expiry index; no destructive database reset or user deletion is required. Existing users retain their records; absent profile categories are presented as tenant and do not affect RBAC permissions.

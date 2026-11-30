@@ -65,13 +65,18 @@ export const smtpProvider: MailProvider = {
       throw new Error('SMTP did not accept recipient');
   },
 };
-export async function drainMailOutbox(provider: MailProvider = smtpProvider, limit = 20) {
+export async function drainMailOutbox(
+  provider: MailProvider = smtpProvider,
+  limit = 20,
+  jobId?: string,
+) {
   let count = 0;
   for (; count < limit; count++) {
     const now = new Date();
     const leaseId = randomUUID();
     const job = await MailOutbox.findOneAndUpdate(
       {
+        ...(jobId ? { _id: jobId } : {}),
         attempts: { $lt: 5 },
         $or: [
           { status: 'queued', nextAttemptAt: { $lte: now } },
@@ -135,4 +140,10 @@ export async function mailStatus(id: string) {
     acceptedAt: job.acceptedAt ?? null,
     createdAt: job.createdAt,
   };
+}
+
+// Await the first attempt before returning from a serverless invocation.
+// Failed deliveries remain durable for mail:worker retries.
+export async function deliverQueuedMail(jobId: string) {
+  await drainMailOutbox(smtpProvider, 1, jobId);
 }
