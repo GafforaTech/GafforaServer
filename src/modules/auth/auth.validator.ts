@@ -36,7 +36,7 @@ export const registerSchema = z
       ctx.addIssue({ code: 'custom', path: ['phone'], message: 'Required' });
   });
 export const codeRequestSchema = z
-  .object({ email: emailSchema, purpose: z.enum(['signup', 'reset']) })
+  .object({ email: emailSchema, purpose: z.enum(['signup', 'reset', 'recovery']) })
   .strict();
 export const codeVerifySchema = codeRequestSchema.extend({ code: z.string().regex(/^\d{6}$/) });
 export const loginSchema = z

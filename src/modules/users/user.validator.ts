@@ -1,4 +1,7 @@
-import { recommendationPreferencesSchema } from '../../contracts/property-preferences.js';
+import {
+  preferredLocationSchema,
+  recommendationPreferencesSchema,
+} from '../../contracts/property-preferences.js';
 import { z } from 'zod';
 export const listUsersSchema = z
   .object({
@@ -17,6 +20,13 @@ export const updateUserSchema = z
       .string()
       .regex(/^\+?[0-9 ()-]{7,25}$/)
       .optional(),
+    gender: z
+      .enum(['female', 'male', 'non_binary', 'self_described', 'prefer_not_to_say'])
+      .nullable()
+      .optional(),
+    currentLocation: preferredLocationSchema.nullable().optional(),
+    recoveryEmail: z.string().trim().toLowerCase().email().max(254).nullable().optional(),
+    currentPassword: z.string().min(1).max(200).optional(),
     avatarAssetId: z
       .string()
       .regex(/^[a-f\d]{24}$/i)

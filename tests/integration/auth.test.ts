@@ -800,3 +800,113 @@ it('restricts conversation reads and sends to participants', async () => {
     .expect(200);
   expect(saved.body.data.items).toEqual([]);
 });
+
+it('saves personal information atomically and only recovers through a verified recovery address', async () => {
+  const login = await registerLogin();
+  const authorization = `Bearer ${login.accessToken}`;
+  const fields = {
+    name: 'Updated Person',
+    phone: '+2348012345678',
+    gender: 'female',
+    recoveryEmail: 'backup@example.com',
+    currentLocation: {
+      state: 'Lagos',
+      city: 'Lagos',
+      area: 'Bode Thomas Street',
+      source: 'device',
+      coordinates: { latitude: 6.5, longitude: 3.3, accuracyMetres: 7 },
+    },
+  };
+  await request(app)
+    .patch('/api/v1/users/me')
+    .set('Authorization', authorization)
+    .send(fields)
+    .expect(400);
+  expect((await User.findById(login.user.id))?.name).toBe(account.name);
+  const saved = await request(app)
+    .patch('/api/v1/users/me')
+    .set('Authorization', authorization)
+    .send({ ...fields, currentPassword: account.password })
+    .expect(200);
+  expect(saved.body.data).toMatchObject({ ...fields, recoveryEmailVerified: false });
+  expect(saved.body.data.currentPassword).toBeUndefined();
+  const delivery = mail.enqueueMail.mock.calls.find(
+    ([input]) => input.to === fields.recoveryEmail && input.template === 'verification',
+  )!;
+  const code = delivery[0].variables.token;
+  mail.enqueueMail.mockClear();
+  await request(app)
+    .post('/api/v1/auth/request-code')
+    .send({ email: account.email, purpose: 'recovery' })
+    .expect(202);
+  expect(mail.enqueueMail).not.toHaveBeenCalled();
+  await request(app)
+    .post('/api/v1/users/me/recovery-email/verify')
+    .set('Authorization', authorization)
+    .send({ code })
+    .expect(200);
+  await request(app)
+    .post('/api/v1/users/me/recovery-email/verify')
+    .set('Authorization', authorization)
+    .send({ code })
+    .expect(400);
+  await request(app)
+    .post('/api/v1/auth/request-code')
+    .send({ email: account.email, purpose: 'recovery' })
+    .expect(202);
+  expect(mail.enqueueMail.mock.calls.at(-1)?.[0].to).toBe(fields.recoveryEmail);
+  const resetCode = mailToken('reset');
+  const verified = await request(app)
+    .post('/api/v1/auth/verify-code')
+    .send({ email: account.email, purpose: 'recovery', code: resetCode })
+    .expect(200);
+  await request(app)
+    .post('/api/v1/auth/reset-password')
+    .send({ token: verified.body.data.resetToken, password: 'NewStrongPassword456' })
+    .expect(200);
+  await request(app).get('/api/v1/users/me').set('Authorization', authorization).expect(401);
+  const restored = await request(app)
+    .post('/api/v1/auth/login')
+    .send({ email: account.email, password: 'NewStrongPassword456' })
+    .expect(200);
+  expect(restored.body.data.user).toMatchObject({
+    gender: 'female',
+    recoveryEmailVerified: true,
+    currentLocation: fields.currentLocation,
+  });
+});
+it('revokes outstanding codes when recovery email changes and enforces attempt limits', async () => {
+  const login = await registerLogin();
+  const authorization = `Bearer ${login.accessToken}`;
+  const change = (recoveryEmail: string) =>
+    request(app)
+      .patch('/api/v1/users/me')
+      .set('Authorization', authorization)
+      .send({ recoveryEmail, currentPassword: account.password });
+  await change('first@example.com').expect(200);
+  const oldCode = mail.enqueueMail.mock.calls.find(
+    ([input]) => input.to === 'first@example.com',
+  )![0].variables.token;
+  await change('second@example.com').expect(200);
+  await request(app)
+    .post('/api/v1/users/me/recovery-email/verify')
+    .set('Authorization', authorization)
+    .send({ code: oldCode })
+    .expect(400);
+  const newCode = mail.enqueueMail.mock.calls.find(
+    ([input]) => input.to === 'second@example.com',
+  )![0].variables.token;
+  const wrong = newCode === '000000' ? '111111' : '000000';
+  for (let i = 0; i < 5; i++)
+    await request(app)
+      .post('/api/v1/users/me/recovery-email/verify')
+      .set('Authorization', authorization)
+      .send({ code: wrong })
+      .expect(400);
+  await request(app)
+    .post('/api/v1/users/me/recovery-email/verify')
+    .set('Authorization', authorization)
+    .send({ code: newCode })
+    .expect(400);
+  expect((await User.findById(login.user.id))?.recoveryEmailVerified).toBe(false);
+});

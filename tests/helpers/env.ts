@@ -18,3 +18,6 @@ Object.assign(process.env, {
   AUTH_RATE_LIMIT_MAX: '100',
   RATE_LIMIT_MAX_REQUESTS: '1000',
 });
+
+// Integration suites share an IP and intentionally exercise many auth flows.
+process.env.AUTH_RATE_LIMIT_MAX = '1000';

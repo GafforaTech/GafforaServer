@@ -2,7 +2,7 @@ import { User } from '../../src/modules/users/user.model.js';
 import { getUser, updateUser } from '../../src/modules/users/user.service.js';
 import { Readable } from 'node:stream';
 import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { beforeAll, afterAll, beforeEach, describe, it, expect, vi } from 'vitest';
 import { MailOutbox } from '../../src/modules/email/email.model.js';
 import {
@@ -13,9 +13,9 @@ import {
 import { StorageAsset } from '../../src/modules/storage/storage.model.js';
 import { StorageService } from '../../src/modules/storage/storage.service.js';
 import type { StorageProvider } from '../../src/modules/storage/storage.types.js';
-let mongo: MongoMemoryServer;
+let mongo: MongoMemoryReplSet;
 beforeAll(async () => {
-  mongo = await MongoMemoryServer.create();
+  mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(mongo.getUri());
   await Promise.all([MailOutbox.init(), StorageAsset.init()]);
 });

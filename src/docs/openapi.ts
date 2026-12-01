@@ -105,6 +105,17 @@ export const openapi = {
           name: { type: 'string' },
           role: { enum: ['USER', 'ADMIN', 'SUPER_ADMIN'] },
           phone: { type: ['string', 'null'] },
+          recoveryEmail: { type: ['string', 'null'], format: 'email' },
+          recoveryEmailVerified: { type: 'boolean' },
+          gender: {
+            enum: ['female', 'male', 'non_binary', 'self_described', 'prefer_not_to_say', null],
+          },
+          currentLocation: {
+            anyOf: [
+              z.toJSONSchema(updateUserSchema.shape.currentLocation.unwrap().unwrap()),
+              { type: 'null' },
+            ],
+          },
           avatarAssetId: { type: ['string', 'null'] },
           accountType: { enum: ['tenant', 'landlord', 'agent'] },
           agencyName: { type: ['string', 'null'] },
@@ -484,6 +495,40 @@ export const openapi = {
         'EmptyResponse',
         202,
       ),
+    },
+    '/users/me/recovery-email/verify': {
+      post: {
+        tags: ['Users'],
+        security: [{ bearerAuth: [] }],
+        summary: 'Verify saved recovery email with a six-digit code',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['code'],
+                properties: { code: { type: 'string', pattern: '^\\d{6}$' } },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Updated user envelope' },
+          '400': { description: 'Invalid, expired or consumed code' },
+        },
+      },
+    },
+    '/users/me/recovery-email/resend': {
+      post: {
+        tags: ['Users'],
+        security: [{ bearerAuth: [] }],
+        summary: 'Resend pending recovery-email verification (30-second cooldown)',
+        responses: {
+          '200': { description: 'Null success envelope' },
+          '429': { description: 'Cooldown or rate limit' },
+        },
+      },
     },
     '/users/me': {
       get: operation('Read current user', 'Users', undefined, 'UserResponse', 200, true),
