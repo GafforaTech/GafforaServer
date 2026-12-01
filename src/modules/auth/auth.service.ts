@@ -1,3 +1,5 @@
+import { securityStatus, challengeLogin, verifyLogin } from '../settings/security.service.js';
+import { LoginActivity } from '../settings/settings.model.js';
 import { createCode } from './code.service.js';
 import mongoose from 'mongoose';
 import { User, type UserDocument } from '../users/user.model.js';
@@ -50,7 +52,7 @@ export async function register(input: RegisterDto) {
   if (mailId) await deliverQueuedMail(mailId);
   return userDto(user);
 }
-export async function login(input: LoginDto) {
+export async function login(input: LoginDto, device = 'Unknown device') {
   const user = await User.findOne({ email: input.email }).select('+passwordHash');
   // A real bcrypt operation also runs for unknown users to reduce account-timing differences.
   fallbackHash ??= hashPassword(randomToken());
@@ -59,18 +61,47 @@ export async function login(input: LoginDto) {
   if (!user || !valid) throw invalid();
   if (!user.emailVerified)
     throw new AppError(403, 'EMAIL_NOT_VERIFIED', 'Verify your email before signing in');
-  return createSession(user);
+  if (user.accountStatus === 'deletion_requested')
+    throw new AppError(
+      403,
+      'DELETION_PENDING',
+      'Your account deletion request is pending. Contact support to cancel it.',
+    );
+  if ((await securityStatus(user.id)).enabled)
+    return challengeLogin(user.id, user.tokenVersion, device);
+  if (user.accountStatus === 'deactivated') {
+    user.accountStatus = 'active';
+    await user.save();
+  }
+  return createSession(user, undefined, device);
 }
-async function createSession(user: UserDocument, session?: mongoose.ClientSession) {
+async function createSession(
+  user: UserDocument,
+  session?: mongoose.ClientSession,
+  device = 'Unknown device',
+) {
   const sessionId = new mongoose.Types.ObjectId();
   const refreshToken = issueToken('refresh', user.id, sessionId.toString(), user.tokenVersion);
   await Session.create(
     [
       {
         _id: sessionId,
+        device,
         userId: user._id,
         tokenHash: hashToken(refreshToken),
         expiresAt: new Date(Date.now() + env.JWT_REFRESH_EXPIRES_IN * 1000),
+      },
+    ],
+    session ? { session } : {},
+  );
+  await LoginActivity.create(
+    [
+      {
+        userId: user._id,
+        sessionId,
+        device,
+        event: 'Signed in',
+        expiresAt: new Date(Date.now() + 90 * 86400000),
       },
     ],
     session ? { session } : {},
@@ -101,7 +132,8 @@ export async function completeSignup(token: string) {
 export async function refresh(token: string) {
   const claims = verifyToken(token, 'refresh');
   const user = await User.findById(claims.sub);
-  if (!user || user.tokenVersion !== claims.version) throw invalid();
+  if (!user || user.accountStatus !== 'active' || user.tokenVersion !== claims.version)
+    throw invalid();
   const nextToken = issueToken('refresh', user.id, claims.sid, user.tokenVersion);
   const session = await Session.findOneAndUpdate(
     {
@@ -246,3 +278,6 @@ export async function verifyEmail(token: string) {
     );
   });
 }
+
+export const completeTwoFactorLogin = (token: string, code: string) =>
+  verifyLogin(token, code, createSession);

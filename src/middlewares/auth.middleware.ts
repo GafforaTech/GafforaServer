@@ -17,7 +17,12 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
         expiresAt: { $gt: new Date() },
       }),
     ]);
-    if (!user || !session || user.tokenVersion !== claims.version)
+    if (
+      !user ||
+      user.accountStatus !== 'active' ||
+      !session ||
+      user.tokenVersion !== claims.version
+    )
       throw new AppError(401, 'SESSION_REVOKED', 'Session is no longer valid');
     req.auth = { userId: user.id, sessionId: claims.sid, role: user.role };
     next();

@@ -1,3 +1,4 @@
+import { contactAllowed, phoneVisible } from '../settings/settings.service.js';
 import { Types } from 'mongoose';
 import { User } from '../users/user.model.js';
 import { recommendationPreferencesSchema } from '../../contracts/property-preferences.js';
@@ -93,8 +94,10 @@ export async function propertyDetail(id: string, userId: string) {
     ...data,
     ...match,
     id: String(_id),
-    contactPhone: contactPhone ?? null,
-    canChat: !!ownerId && String(ownerId) !== userId,
+    contactPhone:
+      ownerId && (await phoneVisible(userId, String(ownerId))) ? (contactPhone ?? null) : null,
+    canChat:
+      !!ownerId && String(ownerId) !== userId && (await contactAllowed(userId, String(ownerId))),
     saved: !!(await SavedProperty.exists({ userId, propertyId: id })),
   };
 }

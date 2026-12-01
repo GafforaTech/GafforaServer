@@ -99,6 +99,12 @@ const userSchema = new Schema(
       specialty: String,
       experience: String,
     },
+    accountStatus: {
+      type: String,
+      enum: ['active', 'deactivated', 'deletion_requested'],
+      default: 'active',
+    },
+    accountActionAt: Date,
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: roles, default: 'USER', required: true },
     emailVerified: { type: Boolean, default: false, required: true },

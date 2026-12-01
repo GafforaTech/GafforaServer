@@ -1,3 +1,4 @@
+import { settingsRouter } from './modules/settings/settings.routes.js';
 import { chatRouter } from './modules/chat/chat.routes.js';
 import { propertyRouter } from './modules/properties/property.routes.js';
 import { recommendationsRouter } from './modules/recommendations/recommendations.routes.js';
@@ -59,6 +60,7 @@ app.use(
   authRouter,
 );
 app.use(`${env.API_PREFIX}/users`, userRouter);
+app.use(`${env.API_PREFIX}/settings`, settingsRouter);
 app.use(`${env.API_PREFIX}/recommendations`, recommendationsRouter);
 app.use(`${env.API_PREFIX}/properties`, propertyRouter);
 app.use(`${env.API_PREFIX}/conversations`, chatRouter);

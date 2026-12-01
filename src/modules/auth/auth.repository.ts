@@ -5,6 +5,7 @@ const sessionSchema = new Schema(
     tokenHash: { type: String, required: true },
     expiresAt: { type: Date, required: true, index: { expires: 0 } },
     revokedAt: Date,
+    device: { type: String, maxlength: 200 },
   },
   { timestamps: true },
 );

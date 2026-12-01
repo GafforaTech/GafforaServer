@@ -1,3 +1,4 @@
+import { settingsPaths } from '../modules/settings/settings.openapi.js';
 import { z } from 'zod';
 import { env } from '../config/env.config.js';
 import * as auth from '../modules/auth/auth.validator.js';
@@ -80,6 +81,17 @@ export const openapi = {
       }),
       Register: z.toJSONSchema(auth.registerSchema, { io: 'input' }),
       Login: z.toJSONSchema(auth.loginSchema, { io: 'input' }),
+      TwoFactorLogin: z.toJSONSchema(auth.twoFactorLoginSchema, { io: 'input' }),
+      LoginResponse: {
+        oneOf: [
+          ref('TokensResponse'),
+          envelope({
+            type: 'object',
+            required: ['requiresTwoFactor', 'challengeToken'],
+            properties: { requiresTwoFactor: { const: true }, challengeToken: { type: 'string' } },
+          }),
+        ],
+      },
       Refresh: z.toJSONSchema(auth.refreshSchema, { io: 'input' }),
       EmailRequest: z.toJSONSchema(auth.emailRequestSchema, { io: 'input' }),
       Token: z.toJSONSchema(auth.tokenSchema, { io: 'input' }),
@@ -294,6 +306,15 @@ export const openapi = {
     },
   },
   paths: {
+    ...settingsPaths,
+    '/auth/login/2fa': {
+      post: operation(
+        'Verify a pending login second factor',
+        'Auth',
+        'TwoFactorLogin',
+        'TokensResponse',
+      ),
+    },
     '/properties': {
       get: {
         ...operation(
@@ -454,7 +475,14 @@ export const openapi = {
         201,
       ),
     },
-    '/auth/login': { post: operation('Create a session', 'Auth', 'Login', 'TokensResponse') },
+    '/auth/login': {
+      post: operation(
+        'Create a session or return a second-factor challenge',
+        'Auth',
+        'Login',
+        'LoginResponse',
+      ),
+    },
     '/auth/refresh': {
       post: operation('Rotate a refresh token', 'Auth', 'Refresh', 'TokensResponse'),
     },

@@ -1,3 +1,5 @@
+import '../src/modules/settings/security.model.js';
+import '../src/modules/settings/settings.model.js';
 import '../src/modules/properties/saved.model.js';
 import '../src/modules/chat/chat.model.js';
 import mongoose from 'mongoose';

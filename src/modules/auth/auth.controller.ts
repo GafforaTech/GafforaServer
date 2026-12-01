@@ -55,7 +55,12 @@ export async function register(req: Request, res: Response) {
 }
 export async function login(req: Request, res: Response) {
   const input = schema.loginSchema.parse(req.body);
-  return tokenResponse(res, await service.login(input), input.useCookie);
+  const result = await service.login(
+    input,
+    (req.get('x-device-name') ?? req.get('user-agent') ?? 'Unknown device').slice(0, 200),
+  );
+  if ('requiresTwoFactor' in result) return success(res, result);
+  return tokenResponse(res, result, input.useCookie);
 }
 export async function refresh(req: Request, res: Response) {
   const input = schema.refreshSchema.parse(req.body);
@@ -113,6 +118,15 @@ export async function completeSignup(req: Request, res: Response) {
   return tokenResponse(
     res,
     await service.completeSignup(schema.tokenSchema.parse(req.body).token),
+    false,
+  );
+}
+
+export async function completeTwoFactor(req: Request, res: Response) {
+  const input = schema.twoFactorLoginSchema.parse(req.body);
+  return tokenResponse(
+    res,
+    await service.completeTwoFactorLogin(input.challengeToken, input.code),
     false,
   );
 }

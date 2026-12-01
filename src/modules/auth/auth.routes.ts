@@ -19,3 +19,5 @@ authRouter.post('/request-code', validate(schema.codeRequestSchema), controller.
 authRouter.post('/verify-code', validate(schema.codeVerifySchema), controller.verifyCode);
 
 authRouter.post('/complete-signup', validate(schema.tokenSchema), controller.completeSignup);
+
+authRouter.post('/login/2fa', validate(schema.twoFactorLoginSchema), controller.completeTwoFactor);

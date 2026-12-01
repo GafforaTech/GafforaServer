@@ -55,3 +55,10 @@ export const resetSchema = tokenSchema.extend({ password: passwordSchema });
 export const changeSchema = z
   .object({ currentPassword: z.string().min(1).max(200), password: passwordSchema })
   .strict();
+
+export const twoFactorLoginSchema = z
+  .object({
+    challengeToken: z.string().regex(/^[a-f0-9]{64}$/),
+    code: z.string().regex(/^(\d{6}|[a-f0-9]{20})$/),
+  })
+  .strict();
